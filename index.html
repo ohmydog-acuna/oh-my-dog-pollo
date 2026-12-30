@@ -2291,9 +2291,12 @@
       const url = phone
         ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
         : `https://wa.me/?text=${encodeURIComponent(text)}`;
-      // Enviar a Google Sheets en paralelo sin bloquear el gesto de apertura de WhatsApp
+      // 1) Enviar a Google Sheets en paralelo sin bloquear el gesto de apertura de WhatsApp
       sendToGoogleSheets(m);
+      // 2) Abrir WhatsApp de forma síncrona
       window.open(url, "_blank", "noopener,noreferrer");
+      // 3) Limpiar el turno y pasar el inventario final al inicial del siguiente turno
+      rolloverNewDay("Reporte enviado. Siguiente turno listo con cierres de hoy");
     }
 
     async function copyReport() {
@@ -2336,14 +2339,16 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function rolloverNewDay() {
+    function rolloverNewDay(customToast) {
       const s = getStateFromDOM();
       const next = getDefaultState();
-      // Carry over closing counts to tomorrow's opening counts
+      // Conservar fecha de hoy y encargado de abrir
+      next.fecha = getTodayLocalISO();
       next.encargadoAbrir = (s.encargadoAbrir || "").trim() || "Mariano";
+      // Pasar inventario final como inventario inicial del siguiente turno
       const cierreRaw = toNum(s.reservaCierreKg);
       const cierreNorm = cierreRaw > 100 ? (cierreRaw / 1000).toFixed(2) : s.reservaCierreKg;
-      next.reservaAnteriorKg = cierreNorm || s.reservaSobranteKg || "";
+      next.reservaAnteriorKg = cierreNorm || "";
       next.filetesAbrir = s.filetesCierre || "";
       next.bonelessAbrir = s.bonelessCierre || "";
       next.recortesAbrir = s.recortesCierre || "";
@@ -2352,7 +2357,7 @@
       saveState();
       render();
       closeResetModal();
-      showToast("Nuevo día listo con los cierres anteriores");
+      showToast(typeof customToast === "string" ? customToast : "Nuevo día listo con los cierres anteriores");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
