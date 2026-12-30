@@ -1345,7 +1345,7 @@
             <div class="stepper-row">
               <div class="stepper-info">
                 <span class="stepper-label">Bolsitas de recortes</span>
-                <span class="stepper-meta">bolsas · 160 g <span id="prepKgRecortes" class="accent">(= 0.00 kg)</span></span>
+                <span class="stepper-meta">bolsas · 130 g <span id="prepKgRecortes" class="accent">(= 0.00 kg)</span></span>
               </div>
               <div class="stepper-controls">
                 <button type="button" class="step-btn" data-target="prepRecortes" data-step="-1" aria-label="Restar 1 bolsita de recortes">−</button>
@@ -1358,7 +1358,7 @@
           <div class="calc-bar highlight">
             <div class="calc-label">
               Rendimiento obtenido
-              <span class="calc-sub">(Filetes×0.13) + (Boneless×1.0) + (Recortes×0.16)</span>
+              <span class="calc-sub">(Filetes×0.13) + (Boneless×1.0) + (Recortes×0.13)</span>
             </div>
             <div id="outRendimiento" class="calc-value">0.00 kg</div>
           </div>
@@ -1580,7 +1580,7 @@
                 <span class="product-letter">C</span>
                 <div>
                   <h3 class="product-name">Recortes</h3>
-                  <span class="product-spec">160 g · bolsas</span>
+                  <span class="product-spec">130 g · bolsas</span>
                 </div>
               </div>
               <span id="dispRecortes" class="field-unit">Disp: 0</span>
@@ -1636,7 +1636,7 @@
             <div id="boxConsumoRecortes" class="calc-bar highlight">
               <div class="calc-label">
                 Consumo real del día
-                <span id="subConsumoRecortes" class="calc-sub">En bolsas de 160 g</span>
+                <span id="subConsumoRecortes" class="calc-sub">En bolsas de 130 g</span>
               </div>
               <div id="outConsumoRecortes" class="calc-value">0 bolsas</div>
             </div>
@@ -1653,6 +1653,8 @@
                 <input id="reservaCierreKg" type="text" inputmode="decimal" class="field-input" placeholder="0.00" data-num="true" />
                 <span class="input-suffix">kg</span>
               </div>
+              <span class="stepper-meta">Ej. 3.5 para 3 kilos y medio</span>
+              <span id="reservaCierreAutoNote" class="stepper-meta accent" hidden></span>
             </div>
 
             <div class="field">
@@ -1777,7 +1779,7 @@
     // Pesos estándar por producto (en kilogramos)
     const PESO_FILETE_KG = 0.130;
     const PESO_BONELESS_KG = 1.000;
-    const PESO_RECORTE_KG = 0.160;
+    const PESO_RECORTE_KG = 0.130;
 
     // Clave de almacenamiento local en el celular
     const STORAGE_KEY = "ohMyDog_controlPollo_v1";
@@ -2012,7 +2014,9 @@
       recortes.disponible = recortes.abrir + recortes.prep + recortes.extra;
       recortes.consumo = recortes.disponible - recortes.cierre;
 
-      const reservaCierreKg = toNum(s.reservaCierreKg);
+      const reservaCierreRaw = toNum(s.reservaCierreKg);
+      const reservaCierreConverted = reservaCierreRaw > 100;
+      const reservaCierreKg = reservaCierreConverted ? reservaCierreRaw / 1000 : reservaCierreRaw;
 
       return {
         raw: s,
@@ -2038,7 +2042,9 @@
         filetes,
         boneless,
         recortes,
-        reservaCierreKg
+        reservaCierreKg,
+        reservaCierreRaw,
+        reservaCierreConverted
       };
     }
 
@@ -2069,7 +2075,7 @@
         box.classList.add("highlight");
         if (prefix === "Filetes") sub.textContent = "En piezas de 130 g";
         if (prefix === "Boneless") sub.textContent = "En bolsas de 1 kg";
-        if (prefix === "Recortes") sub.textContent = "En bolsas de 160 g";
+        if (prefix === "Recortes") sub.textContent = "En bolsas de 130 g";
       }
     }
 
@@ -2098,7 +2104,7 @@
         "*Producción del día:*",
         `• Filetes (130 g): ${fmtQty(m.prepFiletes)} pzas (${m.filetesKg.toFixed(2)} kg)`,
         `• Boneless (1 kg): ${fmtQty(m.prepBoneless)} bolsas (${m.bonelessKg.toFixed(2)} kg)`,
-        `• Recortes (160 g): ${fmtQty(m.prepRecortes)} bolsas (${m.recortesKg.toFixed(2)} kg)`,
+        `• Recortes (130 g): ${fmtQty(m.prepRecortes)} bolsas (${m.recortesKg.toFixed(2)} kg)`,
         `• *Rendimiento obtenido: ${m.rendimiento.toFixed(2)} kg*`,
         "",
         "*MERMA*",
@@ -2111,7 +2117,7 @@
         `B) *Boneless (bolsas 1 kg):*`,
         `   Abrir: ${fmtQty(m.boneless.abrir)} | Prep: ${fmtQty(m.boneless.prep)} | Extra: ${fmtQty(m.boneless.extra)} | Cierre: ${fmtQty(m.boneless.cierre)}`,
         `   *Consumo real: ${fmtQty(m.boneless.consumo)} bolsas*`,
-        `C) *Recortes (bolsas 160 g):*`,
+        `C) *Recortes (bolsas 130 g):*`,
         `   Abrir: ${fmtQty(m.recortes.abrir)} | Prep: ${fmtQty(m.recortes.prep)} | Extra: ${fmtQty(m.recortes.extra)} | Cierre: ${fmtQty(m.recortes.cierre)}`,
         `   *Consumo real: ${fmtQty(m.recortes.consumo)} bolsas*`,
         "",
@@ -2206,6 +2212,15 @@
         ? `${m.semaforoEmoji} ${m.mermaKg.toFixed(2)} kg (${m.mermaPctRounded.toFixed(1)}%)`
         : "—";
 
+      // Aviso de conversión automática gramos -> kg en reserva al cierre
+      const autoNote = document.getElementById("reservaCierreAutoNote");
+      if (m.reservaCierreConverted) {
+        autoNote.hidden = false;
+        autoNote.textContent = `${fmtQty(m.reservaCierreRaw)} g → ${m.reservaCierreKg.toFixed(2)} kg (convertido automáticamente)`;
+      } else {
+        autoNote.hidden = true;
+      }
+
       // WhatsApp message preview
       document.getElementById("waPreviewText").textContent = buildWhatsAppMessage(m);
     }
@@ -2274,7 +2289,9 @@
       const next = getDefaultState();
       // Carry over closing counts to tomorrow's opening counts
       next.encargadoAbrir = (s.encargadoAbrir || "").trim() || "Mariano";
-      next.reservaAnteriorKg = s.reservaCierreKg || s.reservaSobranteKg || "";
+      const cierreRaw = toNum(s.reservaCierreKg);
+      const cierreNorm = cierreRaw > 100 ? (cierreRaw / 1000).toFixed(2) : s.reservaCierreKg;
+      next.reservaAnteriorKg = cierreNorm || s.reservaSobranteKg || "";
       next.filetesAbrir = s.filetesCierre || "";
       next.bonelessAbrir = s.bonelessCierre || "";
       next.recortesAbrir = s.recortesCierre || "";
@@ -2285,6 +2302,19 @@
       closeResetModal();
       showToast("Nuevo día listo con los cierres anteriores");
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function normalizeReservaCierreInput() {
+      const el = document.getElementById("reservaCierreKg");
+      if (!el) return;
+      const val = toNum(el.value);
+      if (val > 100) {
+        const converted = (val / 1000).toFixed(2);
+        el.value = converted;
+        showToast(`Convertido de ${fmtQty(val)} g a ${converted} kg`);
+        saveState();
+        render();
+      }
     }
 
     // Input wiring
@@ -2301,9 +2331,13 @@
         render();
       });
       el.addEventListener("change", () => {
+        if (id === "reservaCierreKg") normalizeReservaCierreInput();
         saveState();
         render();
       });
+      if (id === "reservaCierreKg") {
+        el.addEventListener("blur", normalizeReservaCierreInput);
+      }
     }
 
     // Stepper buttons
