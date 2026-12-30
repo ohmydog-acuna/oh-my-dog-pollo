@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Control Diario de Pechuga de Pollo para el food truck Oh My Dog. Captura rápida de entradas, preparación, apertura vs. cierre, cálculo de merma con semáforo y reporte por WhatsApp." />
+  <meta name="theme-color" content="#0D0D0D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Oh My Dog" />
+  <title>Oh My Dog — Control Diario de Pechuga de Pollo</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFC107'/%3E%3Cpath d='M12 38c0-8 9-15 20-15s20 7 20 15' fill='none' stroke='%230D0D0D' stroke-width='5' stroke-linecap='round'/%3E%3Crect x='8' y='33' width='48' height='12' rx='6' fill='%230D0D0D'/%3E%3Cpath d='M12 46c0 4 9 7 20 7s20-3 20-7' fill='none' stroke='%230D0D0D' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0D0D0D;
+      --surface: #161616;
+      --surface-elevated: #1F1F1F;
+      --surface-input: #101010;
+      --border: #2C2C2C;
+      --border-strong: #3E3E3E;
+      --accent: #FFC107;
+      --accent-hover: #FFD54F;
+      --accent-press: #E6AD00;
+      --accent-soft: rgba(255, 193, 7, 0.14);
+      --text: #FFFFFF;
+      --text-muted: #B8B8B8;
+      --text-dim: #8A8A8A;
+      --green: #22C55E;
+      --green-soft: rgba(34, 197, 94, 0.15);
+      --yellow: #FFC107;
+      --yellow-soft: rgba(255, 193, 7, 0.16);
+      --red: #EF4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --neutral: #6B7280;
+      --radius: 16px;
+      --radius-sm: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      color-scheme: dark;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 0 calc(28px + env(safe-area-inset-bottom, 0px));
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Hide number spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    /* Top Brand Header */
+    .brand-header {
+      padding: 18px 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #0D0D0D;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(255, 193, 7, 0.25);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.375rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--text);
+    }
+
+    .brand-subtitle {
+      margin: 3px 0 0;
+      font-size: 0.875rem;
+      color: var(--accent);
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .save-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .save-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .save-indicator.saving .save-dot {
+      background: var(--accent);
+      transform: scale(1.3);
+    }
+
+    /* Sticky Live Summary Bar */
+    .sticky-metrics {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(13, 13, 13, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+
+    .sticky-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .mini-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .mini-stat-label {
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .mini-stat-val {
+      font-size: 1.0625rem;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-stat-merma {
+      text-align: right;
+      align-items: flex-end;
+    }
+
+    .merma-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.9375rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .merma-pill .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--neutral);
+      flex-shrink: 0;
+    }
+
+    .merma-pill.status-green {
+      background: var(--green-soft);
+      color: #86EFAC;
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+    .merma-pill.status-green .dot { background: var(--green); }
+
+    .merma-pill.status-yellow {
+      background: var(--yellow-soft);
+      color: #FFE082;
+      border-color: rgba(255, 193, 7, 0.4);
+    }
+    .merma-pill.status-yellow .dot { background: var(--yellow); }
+
+    .merma-pill.status-red {
+      background: var(--red-soft);
+      color: #FCA5A5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+    .merma-pill.status-red .dot { background: var(--red); }
+
+    /* Main Content Flow */
+    main {
+      padding: 14px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Section Headers */
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .section-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #0D0D0D;
+      font-size: 0.875rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .section-subtitle {
+      margin: 2px 0 0;
+      font-size: 0.8125rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .subgroup-label {
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 2px 0 -4px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 0;
+    }
+
+    /* Form Fields */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 390px) {
+      .field-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field-label {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .field-unit {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .field-input,
+    .field-textarea {
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-input);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 1.1875rem;
+      font-weight: 700;
+      line-height: 1.2;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field-input::placeholder,
+    .field-textarea::placeholder {
+      color: #5C5C5C;
+      font-weight: 500;
+    }
+
+    .field-input:focus,
+    .field-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.22);
+    }
+
+    .field-textarea {
+      min-height: 86px;
+      resize: vertical;
+      font-size: 1rem;
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    /* Input with Suffix */
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-wrap .field-input {
+      padding-right: 54px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .input-suffix {
+      position: absolute;
+      right: 14px;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    /* Numeric Stepper Row (One-hand friendly) */
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+    }
+
+    .stepper-row + .stepper-row {
+      border-top: 1px solid #242424;
+    }
+
+    .stepper-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stepper-label {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .stepper-meta {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stepper-meta.accent {
+      color: var(--accent);
+    }
+
+    .stepper-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .step-btn {
+      width: 44px;
+      height: 48px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
+    }
+
+    .step-btn:active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0D0D0D;
+      transform: scale(0.94);
+    }
+
+    .step-input {
+      width: 68px;
+      height: 48px;
+      padding: 4px 6px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-input);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 1.25rem;
+      font-weight: 800;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .step-input.wide {
+      width: 82px;
+    }
+
+    .step-input::placeholder {
+      color: #555555;
+      font-weight: 600;
+    }
+
+    .step-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.22);
+    }
+
+    /* Quick copy chip */
+    .quick-chip {
+      align-self: flex-start;
+      margin-top: 3px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 193, 7, 0.45);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .quick-chip:active {
+      background: var(--accent);
+      color: #0D0D0D;
+    }
+
+    .quick-chip[hidden] {
+      display: none;
+    }
+
+    /* Result Strip inside Cards */
+    .calc-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .calc-bar.highlight {
+      background: rgba(255, 193, 7, 0.1);
+      border-color: rgba(255, 193, 7, 0.35);
+    }
+
+    .calc-bar.error {
+      background: var(--red-soft);
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .calc-label {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .calc-sub {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .calc-value {
+      font-size: 1.375rem;
+      font-weight: 900;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .calc-bar.highlight .calc-value {
+      color: var(--accent);
+    }
+
+    .calc-bar.error .calc-value {
+      color: #FCA5A5;
+    }
+
+    /* Merma Hero Traffic Light Card */
+    .merma-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: border-color 0.25s ease, background-color 0.25s ease;
+    }
+
+    .merma-card.status-green {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.10) 0%, #161616 70%);
+    }
+
+    .merma-card.status-yellow {
+      border-color: rgba(255, 193, 7, 0.6);
+      background: linear-gradient(180deg, rgba(255, 193, 7, 0.11) 0%, #161616 70%);
+    }
+
+    .merma-card.status-red {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.12) 0%, #161616 70%);
+    }
+
+    .merma-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .merma-title {
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .merma-big {
+      font-size: 2.75rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .merma-card.status-green .merma-big { color: var(--green); }
+    .merma-card.status-yellow .merma-big { color: var(--yellow); }
+    .merma-card.status-red .merma-big { color: var(--red); }
+
+    .merma-kg-line {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .semaforo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      font-size: 0.875rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-align: right;
+      line-height: 1.2;
+      max-width: 165px;
+    }
+
+    .merma-card.status-green .semaforo-badge {
+      background: var(--green-soft);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86EFAC;
+    }
+    .merma-card.status-yellow .semaforo-badge {
+      background: var(--yellow-soft);
+      border-color: rgba(255, 193, 7, 0.5);
+      color: #FFE082;
+    }
+    .merma-card.status-red .semaforo-badge {
+      background: var(--red-soft);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #FCA5A5;
+    }
+
+    /* Visual Gauge */
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .gauge-track {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      overflow: visible;
+      display: flex;
+      background: #242424;
+    }
+
+    .gauge-seg {
+      height: 100%;
+    }
+    .gauge-seg.yellow {
+      width: 40%; /* 0–10% */
+      background: rgba(255, 193, 7, 0.85);
+      border-radius: 999px 0 0 999px;
+    }
+    .gauge-seg.green {
+      width: 20%; /* 10–15% */
+      background: rgba(34, 197, 94, 0.95);
+    }
+    .gauge-seg.red {
+      width: 40%; /* 15–25%+ */
+      background: rgba(239, 68, 68, 0.85);
+      border-radius: 0 999px 999px 0;
+    }
+
+    .gauge-marker {
+      position: absolute;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid #0D0D0D;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+      transform: translate(-50%, -50%);
+      transition: left 0.25s ease, opacity 0.2s ease;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .gauge-marker.visible {
+      opacity: 1;
+    }
+
+    .gauge-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .merma-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .legend-item {
+      padding: 6px 4px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid #242424;
+      line-height: 1.25;
+    }
+
+    .legend-item strong {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text);
+      margin-bottom: 1px;
+    }
+
+    .merma-stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 4px;
+      border-top: 1px solid #282828;
+    }
+
+    .merma-stat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .merma-stat-box span {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-dim);
+    }
+
+    .merma-stat-box strong {
+      font-size: 1.1875rem;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .warning-note {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #FCA5A5;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .warning-note.amber {
+      background: rgba(255, 193, 7, 0.12);
+      border-color: rgba(255, 193, 7, 0.4);
+      color: #FFE082;
+    }
+
+    /* Product Shift Card Header */
+    .product-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .product-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .product-letter {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(255, 193, 7, 0.45);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.0625rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .product-name {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .product-spec {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .product-op {
+      display: inline-block;
+      min-width: 22px;
+      text-align: center;
+      padding: 1px 6px;
+      margin-right: 4px;
+      border-radius: 6px;
+      background: var(--surface-elevated);
+      color: var(--accent);
+      font-size: 0.8125rem;
+      font-weight: 900;
+    }
+
+    /* Summary Table */
+    .summary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.9375rem;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #242424;
+    }
+
+    .summary-row:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .summary-row span {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .summary-row strong {
+      color: var(--text);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .summary-row strong.accent {
+      color: var(--accent);
+    }
+
+    /* Preview Details */
+    details.wa-preview {
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-input);
+      overflow: hidden;
+    }
+
+    details.wa-preview summary {
+      padding: 12px 14px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    details.wa-preview summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.wa-preview summary::after {
+      content: "▾";
+      font-size: 1rem;
+      color: var(--accent);
+      transition: transform 0.2s ease;
+    }
+
+    details.wa-preview[open] summary::after {
+      transform: rotate(180deg);
+    }
+
+    .wa-preview pre {
+      margin: 0;
+      padding: 0 14px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8125rem;
+      line-height: 1.45;
+      color: #E5E5E5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-top: 1px solid #222222;
+      padding-top: 12px;
+    }
+
+    /* Action Buttons */
+    .actions-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 60px;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 16px;
+      background: var(--accent);
+      color: #0D0D0D;
+      font-family: inherit;
+      font-size: 1.0625rem;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 8px 24px rgba(255, 193, 7, 0.25);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      background: var(--accent-press);
+      transform: scale(0.98);
+    }
+
+    .btn-secondary-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      min-height: 50px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-secondary:active {
+      background: var(--surface-elevated);
+      transform: scale(0.98);
+    }
+
+    .btn-danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #FCA5A5;
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .btn-danger:active {
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      padding: 4px 12px 0;
+      line-height: 1.45;
+    }
+
+    /* Confirmation Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    @media (min-width: 560px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #1A1A1A;
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 0.9375rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .btn-modal-amber {
+      min-height: 52px;
+      border: none;
+      border-radius: 13px;
+      background: var(--accent);
+      color: #0D0D0D;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+
+    .btn-modal-danger {
+      min-height: 50px;
+      border: 1.5px solid rgba(239, 68, 68, 0.55);
+      border-radius: 13px;
+      background: rgba(239, 68, 68, 0.14);
+      color: #FCA5A5;
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 800;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+
+    .btn-modal-cancel {
+      min-height: 48px;
+      border: 1px solid var(--border-strong);
+      border-radius: 13px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(20px);
+      z-index: 120;
+      background: #242424;
+      color: #FFFFFF;
+      border: 1px solid var(--accent);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.875rem;
+      font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="brand-header">
+      <div class="brand-left">
+        <div class="brand-badge" aria-hidden="true">
+          <!-- Custom Oh My Dog Emblem -->
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 14.5c0-3 3.4-5.5 7.5-5.5s7.5 2.5 7.5 5.5" />
+            <rect x="3" y="12.5" width="18" height="4.5" rx="2.25" fill="currentColor" />
+            <path d="M4.5 17.5c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5" />
+            <path d="M8.5 6.5c.4-.8 1.2-.8 1.6 0s1.2.8 1.6 0 1.2-.8 1.6 0 1.2.8 1.6 0" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Oh My Dog</h1>
+          <p class="brand-subtitle">Control Diario de Pechuga de Pollo</p>
+        </div>
+      </div>
+      <div id="saveIndicator" class="save-indicator" aria-live="polite">
+        <span class="save-dot"></span>
+        <span id="saveTime">Listo</span>
+      </div>
+    </header>
+
+    <!-- STICKY LIVE METRICS STRIP -->
+    <div class="sticky-metrics" aria-label="Resumen en tiempo real">
+      <div class="sticky-grid">
+        <div class="mini-stat">
+          <span class="mini-stat-label">Pechuga usada</span>
+          <span id="stickyUsada" class="mini-stat-val">0.00 kg</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-label">Rendimiento</span>
+          <span id="stickyRendimiento" class="mini-stat-val">0.00 kg</span>
+        </div>
+        <div class="mini-stat mini-stat-merma">
+          <span class="mini-stat-label">Merma</span>
+          <span id="stickyMermaPill" class="merma-pill">
+            <span class="dot"></span>
+            <span id="stickyMermaPct">—</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <main>
+      <!-- ENCABEZADO DEL TURNO -->
+      <section aria-labelledby="heading-turno">
+        <div class="section-head">
+          <span class="section-num">★</span>
+          <div>
+            <h2 id="heading-turno" class="section-title">Encabezado del Turno</h2>
+            <p class="section-subtitle">Los datos se guardan solos en este celular</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="field">
+            <label for="fecha" class="field-label">
+              Fecha del turno
+              <span class="field-unit" id="fechaBonita"></span>
+            </label>
+            <input id="fecha" type="date" class="field-input" />
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="encargadoAbrir" class="field-label">Abrir / preparar</label>
+              <input id="encargadoAbrir" type="text" class="field-input" placeholder="Mariano" autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="encargadoCerrar" class="field-label">Cerrar turno</label>
+              <input id="encargadoCerrar" type="text" class="field-input" placeholder="Nombre" autocomplete="name" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 01: ENTRADA Y PREPARACIÓN -->
+      <section aria-labelledby="heading-sec01">
+        <div class="section-head">
+          <span class="section-num">01</span>
+          <div>
+            <h2 id="heading-sec01" class="section-title">Entrada y Preparación de Materia Prima</h2>
+            <p class="section-subtitle">Todo lo que entró, se cortó y quedó de reserva hoy</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <p class="subgroup-label">Pechuga en crudo (kg)</p>
+
+          <div class="field">
+            <label for="reservaAnteriorKg" class="field-label">
+              Pechuga sin cortar día anterior / reserva
+              <span class="field-unit">kg</span>
+            </label>
+            <div class="input-wrap">
+              <input id="reservaAnteriorKg" type="text" inputmode="decimal" class="field-input" placeholder="0.00" data-num="true" />
+              <span class="input-suffix">kg</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pechugaNuevaKg" class="field-label">
+              Pechuga nueva que entró hoy
+              <span class="field-unit">kg</span>
+            </label>
+            <div class="input-wrap">
+              <input id="pechugaNuevaKg" type="text" inputmode="decimal" class="field-input" placeholder="0.00" data-num="true" />
+              <span class="input-suffix">kg</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="reservaSobranteKg" class="field-label">
+              Pechuga entera de reserva sobrante
+              <span class="field-unit">kg</span>
+            </label>
+            <div class="input-wrap">
+              <input id="reservaSobranteKg" type="text" inputmode="decimal" class="field-input" placeholder="0.00" data-num="true" />
+              <span class="input-suffix">kg</span>
+            </div>
+          </div>
+
+          <div id="boxPechugaUsada" class="calc-bar highlight">
+            <div class="calc-label">
+              Total de pechuga usada para corte
+              <span class="calc-sub">(Anterior + Nueva) − Sobrante</span>
+            </div>
+            <div id="outPechugaUsada" class="calc-value">0.00 kg</div>
+          </div>
+
+          <div class="divider"></div>
+
+          <p class="subgroup-label">Producción obtenida hoy</p>
+
+          <div>
+            <div class="stepper-row">
+              <div class="stepper-info">
+                <span class="stepper-label">Filetes de hamburguesa</span>
+                <span class="stepper-meta">pzas · 130 g <span id="prepKgFiletes" class="accent">(= 0.00 kg)</span></span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="step-btn" data-target="prepFiletes" data-step="-1" aria-label="Restar 1 filete">−</button>
+                <input id="prepFiletes" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Filetes de hamburguesa preparados" />
+                <button type="button" class="step-btn" data-target="prepFiletes" data-step="1" aria-label="Sumar 1 filete">+</button>
+              </div>
+            </div>
+
+            <div class="stepper-row">
+              <div class="stepper-info">
+                <span class="stepper-label">Bolsas de boneless</span>
+                <span class="stepper-meta">bolsas · 1 kg <span id="prepKgBoneless" class="accent">(= 0.00 kg)</span></span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="step-btn" data-target="prepBoneless" data-step="-1" aria-label="Restar 1 bolsa de boneless">−</button>
+                <input id="prepBoneless" type="text" inputmode="decimal" class="step-input" placeholder="0" data-num="true" aria-label="Bolsas de boneless preparadas" />
+                <button type="button" class="step-btn" data-target="prepBoneless" data-step="1" aria-label="Sumar 1 bolsa de boneless">+</button>
+              </div>
+            </div>
+
+            <div class="stepper-row">
+              <div class="stepper-info">
+                <span class="stepper-label">Bolsitas de recortes</span>
+                <span class="stepper-meta">bolsas · 160 g <span id="prepKgRecortes" class="accent">(= 0.00 kg)</span></span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="step-btn" data-target="prepRecortes" data-step="-1" aria-label="Restar 1 bolsita de recortes">−</button>
+                <input id="prepRecortes" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Bolsitas de recortes preparadas" />
+                <button type="button" class="step-btn" data-target="prepRecortes" data-step="1" aria-label="Sumar 1 bolsita de recortes">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="calc-bar highlight">
+            <div class="calc-label">
+              Rendimiento obtenido
+              <span class="calc-sub">(Filetes×0.13) + (Boneless×1.0) + (Recortes×0.16)</span>
+            </div>
+            <div id="outRendimiento" class="calc-value">0.00 kg</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEMÁFORO DE MERMA EN TIEMPO REAL -->
+      <section aria-labelledby="heading-semaforo">
+        <div id="mermaCard" class="merma-card">
+          <div class="merma-top">
+            <div>
+              <div id="heading-semaforo" class="merma-title">Semáforo de Merma</div>
+              <div id="outMermaPct" class="merma-big">—</div>
+              <div id="outMermaKg" class="merma-kg-line">Captura la pechuga usada</div>
+            </div>
+            <div id="outSemaforoBadge" class="semaforo-badge">
+              <span>Esperando datos</span>
+            </div>
+          </div>
+
+          <div class="gauge-wrap" aria-hidden="true">
+            <div class="gauge-track">
+              <div class="gauge-seg yellow"></div>
+              <div class="gauge-seg green"></div>
+              <div class="gauge-seg red"></div>
+              <div id="gaugeMarker" class="gauge-marker" style="left: 0%;"></div>
+            </div>
+            <div class="gauge-scale">
+              <span>0%</span>
+              <span>10%</span>
+              <span>15%</span>
+              <span>25%+</span>
+            </div>
+          </div>
+
+          <div class="merma-legend">
+            <div class="legend-item">
+              <strong>🟡 &lt; 10%</strong>
+              Cortes muy grandes
+            </div>
+            <div class="legend-item">
+              <strong>🟢 10% – 15%</strong>
+              Excelente
+            </div>
+            <div class="legend-item">
+              <strong>🔴 &gt; 15%</strong>
+              Desperdicio alto
+            </div>
+          </div>
+
+          <div class="merma-stats-row">
+            <div class="merma-stat-box">
+              <span>Pechuga usada para corte</span>
+              <strong id="heroUsada">0.00 kg</strong>
+            </div>
+            <div class="merma-stat-box" style="text-align: right;">
+              <span>Rendimiento obtenido</span>
+              <strong id="heroRendimiento">0.00 kg</strong>
+            </div>
+          </div>
+
+          <div id="mermaWarning" class="warning-note" hidden></div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 02: CONTROL DEL TURNO -->
+      <section aria-labelledby="heading-sec02">
+        <div class="section-head">
+          <span class="section-num">02</span>
+          <div>
+            <h2 id="heading-sec02" class="section-title">Control del Turno — Apertura vs. Cierre</h2>
+            <p class="section-subtitle">Consumo real = (Abrir + Preparé + Extra) − Cierre</p>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <!-- A) FILETES -->
+          <div class="card">
+            <div class="product-head">
+              <div class="product-title-wrap">
+                <span class="product-letter">A</span>
+                <div>
+                  <h3 class="product-name">Filetes</h3>
+                  <span class="product-spec">130 g · piezas (pzas)</span>
+                </div>
+              </div>
+              <span id="dispFiletes" class="field-unit">Disp: 0</span>
+            </div>
+
+            <div>
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Tenía al abrir</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="filetesAbrir" data-step="-1" aria-label="Restar 1 filete al abrir">−</button>
+                  <input id="filetesAbrir" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Filetes al abrir" />
+                  <button type="button" class="step-btn" data-target="filetesAbrir" data-step="1" aria-label="Sumar 1 filete al abrir">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Preparé hoy</span>
+                  <button type="button" id="chipFiletesPrep" class="quick-chip" hidden>Usar Secc. 01</button>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="filetesPrep" data-step="-1" aria-label="Restar 1 filete preparado">−</button>
+                  <input id="filetesPrep" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Filetes preparados hoy" />
+                  <button type="button" class="step-btn" data-target="filetesPrep" data-step="1" aria-label="Sumar 1 filete preparado">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Corte Extra Reserva</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="filetesExtra" data-step="-1" aria-label="Restar 1 filete extra">−</button>
+                  <input id="filetesExtra" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Filetes corte extra reserva" />
+                  <button type="button" class="step-btn" data-target="filetesExtra" data-step="1" aria-label="Sumar 1 filete extra">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">=</span>Contó al cierre</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="filetesCierre" data-step="-1" aria-label="Restar 1 filete al cierre">−</button>
+                  <input id="filetesCierre" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Filetes al cierre" />
+                  <button type="button" class="step-btn" data-target="filetesCierre" data-step="1" aria-label="Sumar 1 filete al cierre">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="boxConsumoFiletes" class="calc-bar highlight">
+              <div class="calc-label">
+                Consumo real del día
+                <span id="subConsumoFiletes" class="calc-sub">En piezas de 130 g</span>
+              </div>
+              <div id="outConsumoFiletes" class="calc-value">0 pzas</div>
+            </div>
+          </div>
+
+          <!-- B) BONELESS -->
+          <div class="card">
+            <div class="product-head">
+              <div class="product-title-wrap">
+                <span class="product-letter">B</span>
+                <div>
+                  <h3 class="product-name">Boneless</h3>
+                  <span class="product-spec">1 kg · bolsas</span>
+                </div>
+              </div>
+              <span id="dispBoneless" class="field-unit">Disp: 0</span>
+            </div>
+
+            <div>
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Tenía al abrir</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="bonelessAbrir" data-step="-1" aria-label="Restar 1 bolsa de boneless al abrir">−</button>
+                  <input id="bonelessAbrir" type="text" inputmode="decimal" class="step-input" placeholder="0" data-num="true" aria-label="Boneless al abrir" />
+                  <button type="button" class="step-btn" data-target="bonelessAbrir" data-step="1" aria-label="Sumar 1 bolsa de boneless al abrir">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Preparé hoy</span>
+                  <button type="button" id="chipBonelessPrep" class="quick-chip" hidden>Usar Secc. 01</button>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="bonelessPrep" data-step="-1" aria-label="Restar 1 bolsa de boneless preparada">−</button>
+                  <input id="bonelessPrep" type="text" inputmode="decimal" class="step-input" placeholder="0" data-num="true" aria-label="Boneless preparados hoy" />
+                  <button type="button" class="step-btn" data-target="bonelessPrep" data-step="1" aria-label="Sumar 1 bolsa de boneless preparada">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Corte Extra Reserva</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="bonelessExtra" data-step="-1" aria-label="Restar 1 bolsa de boneless extra">−</button>
+                  <input id="bonelessExtra" type="text" inputmode="decimal" class="step-input" placeholder="0" data-num="true" aria-label="Boneless corte extra reserva" />
+                  <button type="button" class="step-btn" data-target="bonelessExtra" data-step="1" aria-label="Sumar 1 bolsa de boneless extra">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">=</span>Contó al cierre</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="bonelessCierre" data-step="-1" aria-label="Restar 1 bolsa de boneless al cierre">−</button>
+                  <input id="bonelessCierre" type="text" inputmode="decimal" class="step-input" placeholder="0" data-num="true" aria-label="Boneless al cierre" />
+                  <button type="button" class="step-btn" data-target="bonelessCierre" data-step="1" aria-label="Sumar 1 bolsa de boneless al cierre">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="boxConsumoBoneless" class="calc-bar highlight">
+              <div class="calc-label">
+                Consumo real del día
+                <span id="subConsumoBoneless" class="calc-sub">En bolsas de 1 kg</span>
+              </div>
+              <div id="outConsumoBoneless" class="calc-value">0 bolsas</div>
+            </div>
+          </div>
+
+          <!-- C) RECORTES -->
+          <div class="card">
+            <div class="product-head">
+              <div class="product-title-wrap">
+                <span class="product-letter">C</span>
+                <div>
+                  <h3 class="product-name">Recortes</h3>
+                  <span class="product-spec">160 g · bolsas</span>
+                </div>
+              </div>
+              <span id="dispRecortes" class="field-unit">Disp: 0</span>
+            </div>
+
+            <div>
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Tenía al abrir</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="recortesAbrir" data-step="-1" aria-label="Restar 1 bolsita de recortes al abrir">−</button>
+                  <input id="recortesAbrir" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Recortes al abrir" />
+                  <button type="button" class="step-btn" data-target="recortesAbrir" data-step="1" aria-label="Sumar 1 bolsita de recortes al abrir">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Preparé hoy</span>
+                  <button type="button" id="chipRecortesPrep" class="quick-chip" hidden>Usar Secc. 01</button>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="recortesPrep" data-step="-1" aria-label="Restar 1 bolsita de recortes preparada">−</button>
+                  <input id="recortesPrep" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Recortes preparados hoy" />
+                  <button type="button" class="step-btn" data-target="recortesPrep" data-step="1" aria-label="Sumar 1 bolsita de recortes preparada">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">+</span>Corte Extra Reserva</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="recortesExtra" data-step="-1" aria-label="Restar 1 bolsita de recortes extra">−</button>
+                  <input id="recortesExtra" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Recortes corte extra reserva" />
+                  <button type="button" class="step-btn" data-target="recortesExtra" data-step="1" aria-label="Sumar 1 bolsita de recortes extra">+</button>
+                </div>
+              </div>
+
+              <div class="stepper-row">
+                <div class="stepper-info">
+                  <span class="stepper-label"><span class="product-op">=</span>Contó al cierre</span>
+                </div>
+                <div class="stepper-controls">
+                  <button type="button" class="step-btn" data-target="recortesCierre" data-step="-1" aria-label="Restar 1 bolsita de recortes al cierre">−</button>
+                  <input id="recortesCierre" type="text" inputmode="numeric" class="step-input" placeholder="0" data-num="true" aria-label="Recortes al cierre" />
+                  <button type="button" class="step-btn" data-target="recortesCierre" data-step="1" aria-label="Sumar 1 bolsita de recortes al cierre">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="boxConsumoRecortes" class="calc-bar highlight">
+              <div class="calc-label">
+                Consumo real del día
+                <span id="subConsumoRecortes" class="calc-sub">En bolsas de 160 g</span>
+              </div>
+              <div id="outConsumoRecortes" class="calc-value">0 bolsas</div>
+            </div>
+          </div>
+
+          <!-- CIERRE GENERAL -->
+          <div class="card">
+            <div class="field">
+              <label for="reservaCierreKg" class="field-label">
+                Reserva sin cortar (kg al cierre)
+                <span class="field-unit">kg</span>
+              </label>
+              <div class="input-wrap">
+                <input id="reservaCierreKg" type="text" inputmode="decimal" class="field-input" placeholder="0.00" data-num="true" />
+                <span class="input-suffix">kg</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="notas" class="field-label">Notas u observaciones del turno</label>
+              <textarea id="notas" class="field-textarea" placeholder="Ej. La pechuga llegó con más hueso, faltó tiempo para cortar extra, etc."></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESUMEN Y ACCIONES -->
+      <section aria-labelledby="heading-resumen">
+        <div class="section-head">
+          <span class="section-num">✓</span>
+          <div>
+            <h2 id="heading-resumen" class="section-title">Resumen y Envío Diario</h2>
+            <p class="section-subtitle">Revisa los totales antes de mandar el reporte</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="summary-list">
+            <div class="summary-row">
+              <span>Consumo A) Filetes</span>
+              <strong id="sumFiletes" class="accent">0 pzas</strong>
+            </div>
+            <div class="summary-row">
+              <span>Consumo B) Boneless</span>
+              <strong id="sumBoneless" class="accent">0 bolsas</strong>
+            </div>
+            <div class="summary-row">
+              <span>Consumo C) Recortes</span>
+              <strong id="sumRecortes" class="accent">0 bolsas</strong>
+            </div>
+            <div class="summary-row">
+              <span>Pechuga usada para corte</span>
+              <strong id="sumUsada">0.00 kg</strong>
+            </div>
+            <div class="summary-row">
+              <span>Rendimiento obtenido</span>
+              <strong id="sumRendimiento">0.00 kg</strong>
+            </div>
+            <div class="summary-row">
+              <span>Merma del día</span>
+              <strong id="sumMerma">—</strong>
+            </div>
+          </div>
+
+          <details class="wa-preview">
+            <summary>Ver vista previa del mensaje de WhatsApp</summary>
+            <pre id="waPreviewText"></pre>
+          </details>
+        </div>
+
+        <div class="actions-section">
+          <button id="btnWhatsApp" type="button" class="btn-primary">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2zm5.79 14.08c-.24.67-1.4 1.3-1.93 1.38-.49.07-1.12.1-1.8-.12-.41-.13-.95-.31-1.63-.6-2.86-1.24-4.73-4.12-4.87-4.31-.14-.19-1.16-1.55-1.16-2.95s.73-2.09 1-2.38c.26-.29.57-.36.76-.36h.55c.18 0 .41-.07.64.49.24.57.82 2 .89 2.14.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.59.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.42.29.14.45.12.62-.07.17-.19.71-.83.9-1.12.19-.29.38-.24.64-.14.26.1 1.66.78 1.95.92.29.14.48.22.55.34.07.12.07.69-.17 1.36z"/>
+            </svg>
+            Enviar reporte diario por WhatsApp
+          </button>
+
+          <div class="btn-secondary-row">
+            <button id="btnCopy" type="button" class="btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              Copiar texto
+            </button>
+
+            <button id="btnReset" type="button" class="btn-secondary btn-danger">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              Limpiar / Nuevo día
+            </button>
+          </div>
+        </div>
+
+        <p class="footer-note">
+          Oh My Dog · Guardado automático local.<br />
+          <span id="waConfigHint"></span>
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL CONFIRMACIÓN NUEVO DÍA -->
+  <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle" hidden>
+    <div class="modal-card">
+      <h2 id="resetModalTitle" class="modal-title">¿Iniciar un nuevo día?</h2>
+      <p class="modal-desc">
+        Antes de borrar, asegúrate de haber enviado el reporte por WhatsApp. Elige cómo quieres empezar el siguiente turno:
+      </p>
+      <div class="modal-actions">
+        <button id="btnRolloverDay" type="button" class="btn-modal-amber">
+          Nuevo día usando cierres de hoy
+        </button>
+        <button id="btnClearAll" type="button" class="btn-modal-danger">
+          Limpiar todo en cero
+        </button>
+        <button id="btnCancelReset" type="button" class="btn-modal-cancel">
+          Cancelar y seguir editando
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN DE WHATSAPP
+    // Escribe aquí tu número en formato internacional SIN "+", espacios ni guiones.
+    // Ejemplo para México (CDMX / móvil): "5215512345678"
+    // Si lo dejas vacío (""), WhatsApp se abrirá para elegir el contacto manualmente.
+    // =========================================================================
+    const WHATSAPP_NUMBER = "528771019709"; // Número de WhatsApp de Oh My Dog
+
+    // Pesos estándar por producto (en kilogramos)
+    const PESO_FILETE_KG = 0.130;
+    const PESO_BONELESS_KG = 1.000;
+    const PESO_RECORTE_KG = 0.160;
+
+    // Clave de almacenamiento local en el celular
+    const STORAGE_KEY = "ohMyDog_controlPollo_v1";
+
+    const FIELD_IDS = [
+      "fecha",
+      "encargadoAbrir",
+      "encargadoCerrar",
+      "reservaAnteriorKg",
+      "pechugaNuevaKg",
+      "reservaSobranteKg",
+      "prepFiletes",
+      "prepBoneless",
+      "prepRecortes",
+      "filetesAbrir",
+      "filetesPrep",
+      "filetesExtra",
+      "filetesCierre",
+      "bonelessAbrir",
+      "bonelessPrep",
+      "bonelessExtra",
+      "bonelessCierre",
+      "recortesAbrir",
+      "recortesPrep",
+      "recortesExtra",
+      "recortesCierre",
+      "reservaCierreKg",
+      "notas"
+    ];
+
+    function getTodayLocalISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatFriendlyDate(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return "";
+      const [y, m, d] = isoDate.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+      const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+      return `${days[dt.getDay()]} ${d} ${months[dt.getMonth()]} ${y}`;
+    }
+
+    function formatSlashDate(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "—";
+      const [y, m, d] = isoDate.split("-");
+      return `${d}/${m}/${y}`;
+    }
+
+    function toNum(raw) {
+      if (raw === null || raw === undefined) return 0;
+      const cleaned = String(raw).trim().replace(/,/g, ".");
+      if (cleaned === "") return 0;
+      const n = parseFloat(cleaned);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function fmtKg(val) {
+      return `${val.toFixed(2)} kg`;
+    }
+
+    function fmtQty(val) {
+      if (Number.isInteger(val)) return String(val);
+      return String(parseFloat(val.toFixed(2)));
+    }
+
+    function getStateFromDOM() {
+      const data = {};
+      for (const id of FIELD_IDS) {
+        const el = document.getElementById(id);
+        data[id] = el ? el.value : "";
+      }
+      return data;
+    }
+
+    function applyStateToDOM(data) {
+      for (const id of FIELD_IDS) {
+        const el = document.getElementById(id);
+        if (el && Object.prototype.hasOwnProperty.call(data, id)) {
+          el.value = data[id] ?? "";
+        }
+      }
+    }
+
+    function getDefaultState() {
+      const state = {};
+      for (const id of FIELD_IDS) state[id] = "";
+      state.fecha = getTodayLocalISO();
+      state.encargadoAbrir = "Mariano";
+      return state;
+    }
+
+    let saveTimer = null;
+    function saveState() {
+      const indicator = document.getElementById("saveIndicator");
+      const timeLabel = document.getElementById("saveTime");
+      indicator.classList.add("saving");
+
+      const payload = {
+        ...getStateFromDOM(),
+        _savedAt: new Date().toISOString()
+      };
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        timeLabel.textContent = "Sin almacenamiento";
+        indicator.classList.remove("saving");
+        return;
+      }
+
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        timeLabel.textContent = `Guardado ${hh}:${mm}`;
+        indicator.classList.remove("saving");
+      }, 220);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          applyStateToDOM(getDefaultState());
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        const merged = { ...getDefaultState(), ...parsed };
+        if (!merged.fecha) merged.fecha = getTodayLocalISO();
+        if (parsed.encargadoAbrir === undefined || parsed.encargadoAbrir === null) {
+          merged.encargadoAbrir = "Mariano";
+        }
+        applyStateToDOM(merged);
+
+        if (parsed._savedAt) {
+          const dt = new Date(parsed._savedAt);
+          if (!Number.isNaN(dt.getTime())) {
+            const hh = String(dt.getHours()).padStart(2, "0");
+            const mm = String(dt.getMinutes()).padStart(2, "0");
+            document.getElementById("saveTime").textContent = `Guardado ${hh}:${mm}`;
+          }
+        }
+      } catch (err) {
+        applyStateToDOM(getDefaultState());
+      }
+    }
+
+    function computeMetrics() {
+      const s = getStateFromDOM();
+
+      // Sección 01: Materia prima
+      const reservaAnteriorKg = toNum(s.reservaAnteriorKg);
+      const pechugaNuevaKg = toNum(s.pechugaNuevaKg);
+      const reservaSobranteKg = toNum(s.reservaSobranteKg);
+      const pechugaUsada = (reservaAnteriorKg + pechugaNuevaKg) - reservaSobranteKg;
+
+      const prepFiletes = toNum(s.prepFiletes);
+      const prepBoneless = toNum(s.prepBoneless);
+      const prepRecortes = toNum(s.prepRecortes);
+
+      const filetesKg = prepFiletes * PESO_FILETE_KG;
+      const bonelessKg = prepBoneless * PESO_BONELESS_KG;
+      const recortesKg = prepRecortes * PESO_RECORTE_KG;
+      const rendimiento = filetesKg + bonelessKg + recortesKg;
+
+      // Merma
+      const mermaKg = pechugaUsada - rendimiento;
+      const hasUsada = pechugaUsada > 0;
+      const mermaPctRaw = hasUsada ? (mermaKg / pechugaUsada) * 100 : null;
+      const mermaPctRounded = mermaPctRaw !== null ? Math.round(mermaPctRaw * 10) / 10 : null;
+
+      let status = "neutral"; // neutral | green | yellow | red
+      let semaforoEmoji = "⚪";
+      let semaforoText = "Sin datos";
+      let warningText = "";
+      let warningKind = "red";
+
+      if (pechugaUsada < 0) {
+        warningText = "La reserva sobrante es mayor que la pechuga disponible. Verifica los kilos capturados.";
+        warningKind = "red";
+      } else if (hasUsada) {
+        if (mermaPctRounded >= 10 && mermaPctRounded <= 15) {
+          status = "green";
+          semaforoEmoji = "🟢";
+          semaforoText = "Excelente";
+        } else if (mermaPctRounded < 10) {
+          status = "yellow";
+          semaforoEmoji = "🟡";
+          semaforoText = "Cortes muy grandes";
+          if (mermaPctRounded < 0) {
+            warningText = "El rendimiento obtenido supera la pechuga usada. Revisa kilos o piezas capturadas.";
+            warningKind = "amber";
+          }
+        } else {
+          status = "red";
+          semaforoEmoji = "🔴";
+          semaforoText = "Desperdicio alto";
+        }
+      }
+
+      // Sección 02: Control del turno
+      const filetes = {
+        abrir: toNum(s.filetesAbrir),
+        prep: toNum(s.filetesPrep),
+        extra: toNum(s.filetesExtra),
+        cierre: toNum(s.filetesCierre)
+      };
+      filetes.disponible = filetes.abrir + filetes.prep + filetes.extra;
+      filetes.consumo = filetes.disponible - filetes.cierre;
+
+      const boneless = {
+        abrir: toNum(s.bonelessAbrir),
+        prep: toNum(s.bonelessPrep),
+        extra: toNum(s.bonelessExtra),
+        cierre: toNum(s.bonelessCierre)
+      };
+      boneless.disponible = boneless.abrir + boneless.prep + boneless.extra;
+      boneless.consumo = boneless.disponible - boneless.cierre;
+
+      const recortes = {
+        abrir: toNum(s.recortesAbrir),
+        prep: toNum(s.recortesPrep),
+        extra: toNum(s.recortesExtra),
+        cierre: toNum(s.recortesCierre)
+      };
+      recortes.disponible = recortes.abrir + recortes.prep + recortes.extra;
+      recortes.consumo = recortes.disponible - recortes.cierre;
+
+      const reservaCierreKg = toNum(s.reservaCierreKg);
+
+      return {
+        raw: s,
+        reservaAnteriorKg,
+        pechugaNuevaKg,
+        reservaSobranteKg,
+        pechugaUsada,
+        prepFiletes,
+        prepBoneless,
+        prepRecortes,
+        filetesKg,
+        bonelessKg,
+        recortesKg,
+        rendimiento,
+        mermaKg,
+        mermaPctRounded,
+        hasUsada,
+        status,
+        semaforoEmoji,
+        semaforoText,
+        warningText,
+        warningKind,
+        filetes,
+        boneless,
+        recortes,
+        reservaCierreKg
+      };
+    }
+
+    function updateQuickChip(chipId, sec01Val, sec02Val, unit) {
+      const chip = document.getElementById(chipId);
+      if (sec01Val > 0 && sec01Val !== sec02Val) {
+        chip.hidden = false;
+        chip.textContent = `Usar Secc. 01 (${fmtQty(sec01Val)} ${unit})`;
+        chip.dataset.value = fmtQty(sec01Val);
+      } else {
+        chip.hidden = true;
+      }
+    }
+
+    function updateProductCard(prefix, obj, unitSingular, unitPlural) {
+      const unitLabel = (v) => (Math.abs(v) === 1 ? unitSingular : unitPlural);
+      document.getElementById(`disp${prefix}`).textContent = `Disp: ${fmtQty(obj.disponible)}`;
+      document.getElementById(`outConsumo${prefix}`).textContent = `${fmtQty(obj.consumo)} ${unitLabel(obj.consumo)}`;
+
+      const box = document.getElementById(`boxConsumo${prefix}`);
+      const sub = document.getElementById(`subConsumo${prefix}`);
+      if (obj.consumo < 0) {
+        box.classList.remove("highlight");
+        box.classList.add("error");
+        sub.textContent = "Cierre mayor al disponible — revisa el conteo";
+      } else {
+        box.classList.remove("error");
+        box.classList.add("highlight");
+        if (prefix === "Filetes") sub.textContent = "En piezas de 130 g";
+        if (prefix === "Boneless") sub.textContent = "En bolsas de 1 kg";
+        if (prefix === "Recortes") sub.textContent = "En bolsas de 160 g";
+      }
+    }
+
+    function buildWhatsAppMessage(m) {
+      const fechaFmt = formatSlashDate(m.raw.fecha);
+      const abrir = (m.raw.encargadoAbrir || "").trim() || "—";
+      const cerrar = (m.raw.encargadoCerrar || "").trim() || "—";
+      const notas = (m.raw.notas || "").trim();
+
+      const mermaLine = m.hasUsada
+        ? `*${m.mermaKg.toFixed(2)} kg (${m.mermaPctRounded.toFixed(1)}%)*\nSemáforo: ${m.semaforoEmoji} *${m.semaforoText}*`
+        : "— (Sin pechuga usada registrada)";
+
+      const lines = [
+        "*OH MY DOG — CONTROL DIARIO DE PECHUGA*",
+        `Fecha: ${fechaFmt}`,
+        `Abrió / preparó: ${abrir}`,
+        `Cerró: ${cerrar}`,
+        "",
+        "*01. ENTRADA Y PREPARACIÓN*",
+        `• Reserva día anterior: ${m.reservaAnteriorKg.toFixed(2)} kg`,
+        `• Pechuga nueva hoy: ${m.pechugaNuevaKg.toFixed(2)} kg`,
+        `• Reserva entera sobrante: ${m.reservaSobranteKg.toFixed(2)} kg`,
+        `• *Pechuga usada p/ corte: ${m.pechugaUsada.toFixed(2)} kg*`,
+        "",
+        "*Producción del día:*",
+        `• Filetes (130 g): ${fmtQty(m.prepFiletes)} pzas (${m.filetesKg.toFixed(2)} kg)`,
+        `• Boneless (1 kg): ${fmtQty(m.prepBoneless)} bolsas (${m.bonelessKg.toFixed(2)} kg)`,
+        `• Recortes (160 g): ${fmtQty(m.prepRecortes)} bolsas (${m.recortesKg.toFixed(2)} kg)`,
+        `• *Rendimiento obtenido: ${m.rendimiento.toFixed(2)} kg*`,
+        "",
+        "*MERMA*",
+        mermaLine,
+        "",
+        "*02. CONTROL DEL TURNO (Consumo real)*",
+        `A) *Filetes (pzas):*`,
+        `   Abrir: ${fmtQty(m.filetes.abrir)} | Prep: ${fmtQty(m.filetes.prep)} | Extra: ${fmtQty(m.filetes.extra)} | Cierre: ${fmtQty(m.filetes.cierre)}`,
+        `   *Consumo real: ${fmtQty(m.filetes.consumo)} pzas*`,
+        `B) *Boneless (bolsas 1 kg):*`,
+        `   Abrir: ${fmtQty(m.boneless.abrir)} | Prep: ${fmtQty(m.boneless.prep)} | Extra: ${fmtQty(m.boneless.extra)} | Cierre: ${fmtQty(m.boneless.cierre)}`,
+        `   *Consumo real: ${fmtQty(m.boneless.consumo)} bolsas*`,
+        `C) *Recortes (bolsas 160 g):*`,
+        `   Abrir: ${fmtQty(m.recortes.abrir)} | Prep: ${fmtQty(m.recortes.prep)} | Extra: ${fmtQty(m.recortes.extra)} | Cierre: ${fmtQty(m.recortes.cierre)}`,
+        `   *Consumo real: ${fmtQty(m.recortes.consumo)} bolsas*`,
+        "",
+        `Reserva sin cortar al cierre: *${m.reservaCierreKg.toFixed(2)} kg*`
+      ];
+
+      if (notas) {
+        lines.push("", `*Notas:* ${notas}`);
+      }
+
+      return lines.join("\n");
+    }
+
+    function render() {
+      const m = computeMetrics();
+
+      // Fecha bonita
+      document.getElementById("fechaBonita").textContent = formatFriendlyDate(m.raw.fecha);
+
+      // Sección 01 outputs
+      const boxUsada = document.getElementById("boxPechugaUsada");
+      document.getElementById("outPechugaUsada").textContent = fmtKg(m.pechugaUsada);
+      boxUsada.classList.toggle("error", m.pechugaUsada < 0);
+      boxUsada.classList.toggle("highlight", m.pechugaUsada >= 0);
+
+      document.getElementById("prepKgFiletes").textContent = `(= ${m.filetesKg.toFixed(2)} kg)`;
+      document.getElementById("prepKgBoneless").textContent = `(= ${m.bonelessKg.toFixed(2)} kg)`;
+      document.getElementById("prepKgRecortes").textContent = `(= ${m.recortesKg.toFixed(2)} kg)`;
+      document.getElementById("outRendimiento").textContent = fmtKg(m.rendimiento);
+
+      // Sticky bar
+      document.getElementById("stickyUsada").textContent = fmtKg(m.pechugaUsada);
+      document.getElementById("stickyRendimiento").textContent = fmtKg(m.rendimiento);
+      const pill = document.getElementById("stickyMermaPill");
+      pill.classList.remove("status-green", "status-yellow", "status-red");
+      if (m.status !== "neutral") pill.classList.add(`status-${m.status}`);
+      document.getElementById("stickyMermaPct").textContent = m.hasUsada ? `${m.mermaPctRounded.toFixed(1)}%` : "—";
+
+      // Hero Semáforo Card
+      const mermaCard = document.getElementById("mermaCard");
+      mermaCard.classList.remove("status-green", "status-yellow", "status-red");
+      if (m.status !== "neutral") mermaCard.classList.add(`status-${m.status}`);
+
+      document.getElementById("outMermaPct").textContent = m.hasUsada ? `${m.mermaPctRounded.toFixed(1)}%` : "—";
+      document.getElementById("outMermaKg").textContent = m.hasUsada
+        ? `${m.mermaKg.toFixed(2)} kg de merma`
+        : "Captura la pechuga usada";
+      document.getElementById("outSemaforoBadge").innerHTML = m.hasUsada
+        ? `<span>${m.semaforoEmoji} ${m.semaforoText}</span>`
+        : "<span>Esperando datos</span>";
+
+      document.getElementById("heroUsada").textContent = fmtKg(m.pechugaUsada);
+      document.getElementById("heroRendimiento").textContent = fmtKg(m.rendimiento);
+
+      // Gauge needle (0% -> 0%, 10% -> 40%, 15% -> 60%, 25%+ -> 100%)
+      const marker = document.getElementById("gaugeMarker");
+      if (m.hasUsada) {
+        const clamped = Math.max(0, Math.min(25, m.mermaPctRounded));
+        const pctPos = (clamped / 25) * 100;
+        marker.style.left = `${pctPos}%`;
+        marker.classList.add("visible");
+      } else {
+        marker.classList.remove("visible");
+      }
+
+      const warnEl = document.getElementById("mermaWarning");
+      if (m.warningText) {
+        warnEl.hidden = false;
+        warnEl.textContent = m.warningText;
+        warnEl.classList.toggle("amber", m.warningKind === "amber");
+      } else {
+        warnEl.hidden = true;
+      }
+
+      // Quick chips to copy from Section 01
+      updateQuickChip("chipFiletesPrep", m.prepFiletes, toNum(m.raw.filetesPrep), "pzas");
+      updateQuickChip("chipBonelessPrep", m.prepBoneless, toNum(m.raw.bonelessPrep), "bolsas");
+      updateQuickChip("chipRecortesPrep", m.prepRecortes, toNum(m.raw.recortesPrep), "bolsas");
+
+      // Product shift cards
+      updateProductCard("Filetes", m.filetes, "pza", "pzas");
+      updateProductCard("Boneless", m.boneless, "bolsa", "bolsas");
+      updateProductCard("Recortes", m.recortes, "bolsa", "bolsas");
+
+      // Resumen final
+      document.getElementById("sumFiletes").textContent = `${fmtQty(m.filetes.consumo)} pzas`;
+      document.getElementById("sumBoneless").textContent = `${fmtQty(m.boneless.consumo)} bolsas`;
+      document.getElementById("sumRecortes").textContent = `${fmtQty(m.recortes.consumo)} bolsas`;
+      document.getElementById("sumUsada").textContent = fmtKg(m.pechugaUsada);
+      document.getElementById("sumRendimiento").textContent = fmtKg(m.rendimiento);
+      document.getElementById("sumMerma").textContent = m.hasUsada
+        ? `${m.semaforoEmoji} ${m.mermaKg.toFixed(2)} kg (${m.mermaPctRounded.toFixed(1)}%)`
+        : "—";
+
+      // WhatsApp message preview
+      document.getElementById("waPreviewText").textContent = buildWhatsAppMessage(m);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2300);
+    }
+
+    function sendWhatsApp() {
+      const m = computeMetrics();
+      const text = buildWhatsAppMessage(m);
+      const phone = String(WHATSAPP_NUMBER || "").replace(/\D/g, "");
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
+        : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    async function copyReport() {
+      const m = computeMetrics();
+      const text = buildWhatsAppMessage(m);
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Reporte copiado al portapapeles");
+      } catch (err) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Reporte copiado al portapapeles");
+        } catch (e) {
+          showToast("No se pudo copiar automáticamente");
+        }
+        document.body.removeChild(ta);
+      }
+    }
+
+    function openResetModal() {
+      document.getElementById("resetModal").hidden = false;
+    }
+
+    function closeResetModal() {
+      document.getElementById("resetModal").hidden = true;
+    }
+
+    function clearAll() {
+      applyStateToDOM(getDefaultState());
+      saveState();
+      render();
+      closeResetModal();
+      showToast("Formulario reiniciado en cero");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function rolloverNewDay() {
+      const s = getStateFromDOM();
+      const next = getDefaultState();
+      // Carry over closing counts to tomorrow's opening counts
+      next.encargadoAbrir = (s.encargadoAbrir || "").trim() || "Mariano";
+      next.reservaAnteriorKg = s.reservaCierreKg || s.reservaSobranteKg || "";
+      next.filetesAbrir = s.filetesCierre || "";
+      next.bonelessAbrir = s.bonelessCierre || "";
+      next.recortesAbrir = s.recortesCierre || "";
+
+      applyStateToDOM(next);
+      saveState();
+      render();
+      closeResetModal();
+      showToast("Nuevo día listo con los cierres anteriores");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // Input wiring
+    for (const id of FIELD_IDS) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.addEventListener("input", () => {
+        if (el.dataset.num === "true") {
+          // Allow digits, dot and comma only
+          const cleaned = el.value.replace(/[^0-9.,]/g, "");
+          if (cleaned !== el.value) el.value = cleaned;
+        }
+        saveState();
+        render();
+      });
+      el.addEventListener("change", () => {
+        saveState();
+        render();
+      });
+    }
+
+    // Stepper buttons
+    document.querySelectorAll(".step-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.dataset.target;
+        const delta = parseFloat(btn.dataset.step);
+        const input = document.getElementById(targetId);
+        if (!input) return;
+        const nextVal = Math.max(0, Math.round((toNum(input.value) + delta) * 100) / 100);
+        input.value = nextVal === 0 ? "" : String(nextVal);
+        saveState();
+        render();
+      });
+    });
+
+    // Quick copy chips from Section 01
+    const chipMap = [
+      ["chipFiletesPrep", "filetesPrep"],
+      ["chipBonelessPrep", "bonelessPrep"],
+      ["chipRecortesPrep", "recortesPrep"]
+    ];
+    for (const [chipId, targetId] of chipMap) {
+      document.getElementById(chipId).addEventListener("click", (e) => {
+        const val = e.currentTarget.dataset.value;
+        document.getElementById(targetId).value = val;
+        saveState();
+        render();
+        showToast("Cantidad copiada de Sección 01");
+      });
+    }
+
+    // Action buttons
+    document.getElementById("btnWhatsApp").addEventListener("click", sendWhatsApp);
+    document.getElementById("btnCopy").addEventListener("click", copyReport);
+    document.getElementById("btnReset").addEventListener("click", openResetModal);
+    document.getElementById("btnCancelReset").addEventListener("click", closeResetModal);
+    document.getElementById("btnClearAll").addEventListener("click", clearAll);
+    document.getElementById("btnRolloverDay").addEventListener("click", rolloverNewDay);
+
+    // Close modal clicking backdrop or pressing Escape
+    document.getElementById("resetModal").addEventListener("click", (e) => {
+      if (e.target.id === "resetModal") closeResetModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !document.getElementById("resetModal").hidden) {
+        closeResetModal();
+      }
+    });
+
+    // WhatsApp config hint
+    const hintEl = document.getElementById("waConfigHint");
+    const cleanPhone = String(WHATSAPP_NUMBER || "").replace(/\D/g, "");
+    hintEl.textContent = cleanPhone
+      ? `Envío directo configurado al número +${cleanPhone}.`
+      : "Al enviar, podrás elegir el contacto de WhatsApp (configura WHATSAPP_NUMBER en el código para envío directo).";
+
+    // Init
+    loadState();
+    render();
+  </script>
+</body>
+</html>
