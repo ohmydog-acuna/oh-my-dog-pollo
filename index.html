@@ -6,8 +6,12 @@
   <meta name="description" content="Control Diario de Pechuga de Pollo para el food truck Oh My Dog. Captura rápida de entradas, preparación, apertura vs. cierre, cálculo de merma con semáforo y reporte por WhatsApp." />
   <meta name="theme-color" content="#0D0D0D" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Oh My Dog" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="OMD Pollo" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <title>Oh My Dog — Control Diario de Pechuga de Pollo</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFC107'/%3E%3Cpath d='M12 38c0-8 9-15 20-15s20 7 20 15' fill='none' stroke='%230D0D0D' stroke-width='5' stroke-linecap='round'/%3E%3Crect x='8' y='33' width='48' height='12' rx='6' fill='%230D0D0D'/%3E%3Cpath d='M12 46c0 4 9 7 20 7s20-3 20-7' fill='none' stroke='%230D0D0D' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
@@ -78,7 +82,7 @@
 
     /* Top Brand Header */
     .brand-header {
-      padding: 18px 16px 12px;
+      padding: calc(18px + env(safe-area-inset-top, 0px)) 16px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
