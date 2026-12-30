@@ -1776,6 +1776,9 @@
     // =========================================================================
     const WHATSAPP_NUMBER = "528771019709"; // Número de WhatsApp de Oh My Dog
 
+    // URL de Google Apps Script para guardar cada reporte en Google Sheets
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2cDZcOsTjEY_KPx3hR1zP2v39_jb-HwQvFBGKaIsSFIDAVz8WDTBHsceU9D-sTGOBVw/exec";
+
     // Pesos estándar por producto (en kilogramos)
     const PESO_FILETE_KG = 0.130;
     const PESO_BONELESS_KG = 1.000;
@@ -2234,13 +2237,62 @@
       toastTimer = setTimeout(() => toast.classList.remove("show"), 2300);
     }
 
+    function buildSheetsPayload(m) {
+      return {
+        fecha: m.raw.fecha || "",
+        abrio: (m.raw.encargadoAbrir || "").trim(),
+        cerro: (m.raw.encargadoCerrar || "").trim(),
+        reservaAnterior: Number(m.reservaAnteriorKg.toFixed(2)),
+        pechugaNueva: Number(m.pechugaNuevaKg.toFixed(2)),
+        reservaSobrante: Number(m.reservaSobranteKg.toFixed(2)),
+        usadaCorte: Number(m.pechugaUsada.toFixed(2)),
+        filetes: m.prepFiletes,
+        boneless: m.prepBoneless,
+        recortes: m.prepRecortes,
+        rendimiento: Number(m.rendimiento.toFixed(2)),
+        mermaKg: m.hasUsada ? Number(m.mermaKg.toFixed(2)) : 0,
+        mermaPct: m.hasUsada ? m.mermaPctRounded : 0,
+        consumoFiletes: m.filetes.consumo,
+        consumoBoneless: m.boneless.consumo,
+        consumoRecortes: m.recortes.consumo,
+        reservaCierre: Number(m.reservaCierreKg.toFixed(2))
+      };
+    }
+
+    function sendToGoogleSheets(m) {
+      if (!GOOGLE_SCRIPT_URL) return;
+      const payload = buildSheetsPayload(m);
+      try {
+        fetch(GOOGLE_SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        })
+          .then(() => {
+            showToast("Reporte enviado a Google Sheets");
+          })
+          .catch((err) => {
+            console.error("Error al enviar a Google Sheets:", err);
+            showToast("No se pudo enviar a Sheets (revisa tu conexión)");
+          });
+      } catch (err) {
+        console.error("Error al enviar a Google Sheets:", err);
+        showToast("No se pudo enviar a Sheets (revisa tu conexión)");
+      }
+    }
+
     function sendWhatsApp() {
+      normalizeReservaCierreInput();
       const m = computeMetrics();
       const text = buildWhatsAppMessage(m);
       const phone = String(WHATSAPP_NUMBER || "").replace(/\D/g, "");
       const url = phone
         ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
         : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      // Enviar a Google Sheets en paralelo sin bloquear el gesto de apertura de WhatsApp
+      sendToGoogleSheets(m);
       window.open(url, "_blank", "noopener,noreferrer");
     }
 
